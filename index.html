@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Existential Fortune Cookie</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f6c667'/%3E%3Cstop offset='100%25' stop-color='%23c47b27'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='%231b1114'/%3E%3Cpath d='M12 36 C12 20, 28 14, 34 26 L26 44 C18 46, 12 42, 12 36 Z' fill='url(%23g)' stroke='%238c4c12' stroke-width='2'/%3E%3Cpath d='M52 36 C52 20, 36 14, 30 26 L38 44 C46 46, 52 42, 52 36 Z' fill='url(%23g)' stroke='%238c4c12' stroke-width='2'/%3E%3Crect x='25' y='28' width='14' height='6' rx='1' transform='rotate(-8 32 31)' fill='%23fffdf5' stroke='%23d4c8aa' stroke-width='1'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg-a: #1a0f13;
+      --bg-b: #0b0608;
+      --accent: #f3b855;
+      --accent-soft: rgba(243, 184, 85, 0.16);
+      --danger: #ff6b6b;
+      --ink: #f7efe2;
+      --muted: #b7a696;
+      --card: rgba(34, 20, 24, 0.82);
+      --border: rgba(243, 184, 85, 0.22);
+      --plate-rim: #f0e7d8;
+      --plate-well: #dfd2be;
+      --glow: rgba(243, 184, 85, 0.22);
+    }
+
+    body[data-filter="mild"] {
+      --bg-a: #1c1512;
+      --bg-b: #0d0907;
+      --accent: #f4c266;
+      --glow: rgba(244, 194, 102, 0.22);
+    }
+    body[data-filter="standard"] {
+      --bg-a: #1b0e13;
+      --bg-b: #0a0507;
+      --accent: #f29d4b;
+      --glow: rgba(242, 157, 75, 0.22);
+    }
+    body[data-filter="corporate"] {
+      --bg-a: #121820;
+      --bg-b: #070a0f;
+      --accent: #7ec8e3;
+      --accent-soft: rgba(126, 200, 227, 0.16);
+      --border: rgba(126, 200, 227, 0.24);
+      --glow: rgba(126, 200, 227, 0.2);
+    }
+    body[data-filter="void"] {
+      --bg-a: #120b1f;
+      --bg-b: #05020a;
+      --accent: #d08bff;
+      --accent-soft: rgba(208, 139, 255, 0.16);
+      --border: rgba(208, 139, 255, 0.25);
+      --glow: rgba(208, 139, 255, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, var(--bg-a) 0%, var(--bg-b) 78%);
+      color: var(--ink);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      transition: background 0.5s ease;
+    }
+
+    /* Subtle takeout table grain & warm vignette */
+    .table-texture {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.22;
+      background-image:
+        radial-gradient(rgba(255, 232, 195, 0.08) 1px, transparent 0),
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.015) 0px,
+          rgba(255, 255, 255, 0.015) 1px,
+          transparent 1px,
+          transparent 4px
+        );
+      background-size: 26px 26px, 100% 100%;
+      z-index: 0;
+    }
+
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .app {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      height: 100dvh;
+      padding: clamp(10px, 2.2vh, 20px) clamp(12px, 3vw, 28px);
+    }
+
+    /* Top Bar */
+    .topbar {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1rem, 2.3vw, 1.25rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+
+    .brand .subtitle {
+      margin: 2px 0 0;
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      backdrop-filter: blur(8px);
+    }
+
+    .stat-pill strong {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+      backdrop-filter: blur(8px);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Cynicism Filter Bar */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+      max-width: 960px;
+    }
+
+    .filter-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .filter-chip {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .filter-chip:hover {
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .filter-chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 18px var(--glow);
+    }
+
+    /* Center Stage */
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    /* Porcelain Plate */
+    .plate-wrap {
+      position: relative;
+      width: min(88vw, 440px);
+      height: min(62vw, 310px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .plate-shadow {
+      position: absolute;
+      width: 92%;
+      height: 76%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 40%, transparent 74%);
+      transform: translateY(18px);
+      filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .plate {
+      position: absolute;
+      width: 94%;
+      height: 78%;
+      border-radius: 50%;
+      background:
+        radial-gradient(ellipse at 45% 38%, #fbf5ea 0%, var(--plate-rim) 58%, #cbbfa9 100%);
+      box-shadow:
+        inset 0 4px 12px rgba(255, 255, 255, 0.8),
+        inset 0 -10px 22px rgba(92, 72, 48, 0.3),
+        0 18px 36px rgba(0, 0, 0, 0.55);
+      border: 2px solid rgba(255, 248, 235, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .plate::before {
+      content: "";
+      width: 72%;
+      height: 68%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at 50% 45%, #e8dcc8 0%, var(--plate-well) 70%, #cfc0a8 100%);
+      box-shadow: inset 0 5px 14px rgba(72, 52, 32, 0.2);
+      border: 1px dashed rgba(164, 130, 88, 0.25);
+    }
+
+    /* Interactive Cookie Container */
+    .cookie-zone {
+      position: relative;
+      z-index: 5;
+      width: min(74vw, 330px);
+      height: min(56vw, 240px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .cookie-zone:active {
+      cursor: grabbing;
+    }
+
+    .cookie-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 16px 18px rgba(32, 16, 4, 0.48));
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    .cookie-half {
+      transform-box: fill-box;
+      transform-origin: center center;
+      transition: transform 0.55s cubic-bezier(0.22, 1.28, 0.36, 1), opacity 0.4s ease;
+    }
+
+    .cookie-zone.cracked .cookie-half-left {
+      transform: translate(-54px, 18px) rotate(-26deg);
+    }
+
+    .cookie-zone.cracked .cookie-half-right {
+      transform: translate(56px, 20px) rotate(28deg);
+    }
+
+    .cookie-zone.cracked {
+      cursor: default;
+    }
+
+    /* Hint Prompt */
+    .prompt-hint {
+      position: absolute;
+      top: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--accent);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 5px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0.92;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 12;
+    }
+
+    .prompt-hint.hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-6px);
+    }
+
+    .rare-badge {
+      position: absolute;
+      top: -12px;
+      right: 12px;
+      z-index: 14;
+      background: linear-gradient(135deg, #ffd86f, #ff8f4b);
+      color: #241102;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(255, 180, 60, 0.45);
+      transform: rotate(4deg);
+      display: none;
+    }
+
+    .rare-badge.visible {
+      display: inline-block;
+      animation: popIn 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.4) rotate(-8deg); opacity: 0; }
+      100% { transform: scale(1) rotate(4deg); opacity: 1; }
+    }
+
+    /* Fortune Paper Strip */
+    .fortune-card {
+      position: relative;
+      z-index: 15;
+      width: min(92vw, 560px);
+      margin-top: -22px;
+      background: linear-gradient(180deg, #fffdf7 0%, #f5eedc 100%);
+      color: #221c18;
+      border-radius: 4px;
+      box-shadow:
+        0 20px 44px rgba(0, 0, 0, 0.58),
+        0 2px 6px rgba(0, 0, 0, 0.25),
+        inset 0 0 0 1px rgba(178, 152, 114, 0.35);
+      padding: 16px 22px 14px;
+      transform-origin: top center;
+      transform: scaleY(0.05) scaleX(0.35) translateY(-20px);
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        transform 0.55s cubic-bezier(0.18, 1.22, 0.34, 1),
+        opacity 0.28s ease;
+      cursor: pointer;
+    }
+
+    .fortune-card.revealed {
+      transform: scaleY(1) scaleX(1) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Crimson paper border stripes like classic fortune slips */
+    .fortune-card::before,
+    .fortune-card::after {
+      content: "";
+      position: absolute;
+      top: 7px;
+      bottom: 7px;
+      width: 4px;
+      border-radius: 2px;
+      background: #c93b3b;
+      opacity: 0.78;
+    }
+    .fortune-card::before { left: 8px; }
+    .fortune-card::after { right: 8px; }
+
+    .fortune-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #9b5248;
+      font-weight: 700;
+      margin-bottom: 6px;
+      padding: 0 8px;
+    }
+
+    .fortune-text {
+      margin: 0;
+      padding: 2px 10px;
+      font-family: "Georgia", "Times New Roman", serif;
+      font-size: clamp(0.98rem, 2.4vw, 1.18rem);
+      line-height: 1.42;
+      color: #1f1916;
+      text-align: center;
+      font-weight: 500;
+      user-select: text;
+    }
+
+    .fortune-subnote {
+      margin: 8px 0 0;
+      padding: 0 10px;
+      font-size: 0.72rem;
+      color: #7c6958;
+      text-align: center;
+      font-style: italic;
+      min-height: 1.1em;
+    }
+
+    .lucky-row {
+      margin-top: 10px;
+      padding: 8px 8px 0;
+      border-top: 1px dashed rgba(155, 82, 72, 0.28);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .lucky-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9b5248;
+      font-weight: 700;
+      margin-right: 4px;
+    }
+
+    .lucky-chip {
+      position: relative;
+      background: rgba(201, 59, 59, 0.08);
+      border: 1px solid rgba(201, 59, 59, 0.24);
+      border-radius: 5px;
+      padding: 3px 7px;
+      font-family: "Courier New", monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #992929;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .lucky-chip span {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 0.66rem;
+      font-weight: 500;
+      color: #6b5b4e;
+    }
+
+    /* Bottom Action Bar */
+    .bottom-bar {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 4px;
+    }
+
+    .primary-btn {
+      appearance: none;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), #d9822b);
+      color: #1f1106;
+      font-weight: 800;
+      font-size: 0.92rem;
+      letter-spacing: 0.01em;
+      padding: 11px 22px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 22px var(--glow);
+      transition: transform 0.14s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.95);
+    }
+
+    .secondary-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 10px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+      backdrop-filter: blur(8px);
+    }
+
+    .secondary-btn:hover {
+      color: var(--ink);
+      border-color: var(--accent);
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .dread-meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 13px;
+    }
+
+    .dread-bar {
+      width: 68px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .dread-fill {
+      height: 100%;
+      width: 12%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #ff5e5e);
+      transition: width 0.45s ease;
+    }
+
+    @keyframes cookieShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-4px, 2px) rotate(-2.5deg); }
+      45% { transform: translate(5px, -2px) rotate(2.5deg); }
+      70% { transform: translate(-3px, -1px) rotate(-1.5deg); }
+    }
+
+    .shaking {
+      animation: cookieShake 0.22s ease;
+    }
+
+    @media (max-width: 560px) {
+      .topbar {
+        justify-content: center;
+        text-align: center;
+      }
+      .brand {
+        justify-content: center;
+      }
+      .fortune-card {
+        padding: 13px 16px 11px;
+        margin-top: -12px;
+      }
+      .lucky-chip span {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body data-filter="standard">
+  <div class="table-texture"></div>
+  <canvas id="fxCanvas"></canvas>
+
+  <main class="app">
+    <header style="width:100%; display:flex; flex-direction:column; align-items:center; gap:8px;">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">🥠</div>
+          <div>
+            <h1>Existential Fortune Cookie</h1>
+            <p class="subtitle">Crispy paper-mâché shells filled with uncomfortable specificity</p>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="stat-pill" title="Cookies cracked this session">
+            <span>Cracked <strong id="crackedCount">0</strong></span>
+            <span>•</span>
+            <span>Rare <strong id="rareCount">0</strong></span>
+          </div>
+          <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound">
+            <span id="muteIcon">🔊</span>
+            <span id="muteLabel">Sound On</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="filter-bar" role="group" aria-label="Cynicism Filter">
+        <span class="filter-label">Cynicism Filter:</span>
+        <button class="filter-chip" data-filter="mild" type="button">🌤️ Mild Unease</button>
+        <button class="filter-chip active" data-filter="standard" type="button">🥠 Standard Dread</button>
+        <button class="filter-chip" data-filter="corporate" type="button">💼 Corporate Burnout</button>
+        <button class="filter-chip" data-filter="void" type="button">🕳️ Deep Cosmic Void</button>
+      </div>
+    </header>
+
+    <section class="stage">
+      <div id="promptHint" class="prompt-hint">Tap, squeeze, or pull apart to crack</div>
+
+      <div class="plate-wrap">
+        <div class="plate-shadow"></div>
+        <div class="plate"></div>
+
+        <div id="cookieZone" class="cookie-zone" role="button" tabindex="0" aria-label="Fortune cookie. Tap or drag to crack open.">
+          <div id="rareBadge" class="rare-badge">Rare Bake</div>
+
+          <svg id="cookieSvg" class="cookie-svg" viewBox="0 0 360 250" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- Golden baked paper-mache gradients -->
+              <radialGradient id="doughLight" cx="38%" cy="32%" r="70%">
+                <stop offset="0%" stop-color="#fbe094" />
+                <stop offset="45%" stop-color="#e3a64b" />
+                <stop offset="82%" stop-color="#b87223" />
+                <stop offset="100%" stop-color="#874b12" />
+              </radialGradient>
+
+              <radialGradient id="doughDark" cx="62%" cy="35%" r="72%">
+                <stop offset="0%" stop-color="#f2cc78" />
+                <stop offset="50%" stop-color="#cf8d34" />
+                <stop offset="88%" stop-color="#9e5a16" />
+                <stop offset="100%" stop-color="#703b0c" />
+              </radialGradient>
+
+              <linearGradient id="innerHollow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4e2608" />
+                <stop offset="100%" stop-color="#7a4216" />
+              </linearGradient>
+
+              <!-- Burnt variant -->
+              <radialGradient id="doughBurnt" cx="42%" cy="35%" r="70%">
+                <stop offset="0%" stop-color="#7c563a" />
+                <stop offset="55%" stop-color="#3e271c" />
+                <stop offset="100%" stop-color="#190e0a" />
+              </radialGradient>
+
+              <!-- Golden Overachiever variant -->
+              <radialGradient id="doughGold" cx="36%" cy="28%" r="70%">
+                <stop offset="0%" stop-color="#fff8c4" />
+                <stop offset="40%" stop-color="#ffd54f" />
+                <stop offset="80%" stop-color="#d49312" />
+                <stop offset="100%" stop-color="#945c04" />
+              </radialGradient>
+
+              <!-- Paper-mache fiber pattern -->
+              <pattern id="machePattern" width="32" height="32" patternUnits="userSpaceOnUse">
+                <path d="M2 7 L11 4 M16 14 L27 17 M6 25 L19 22 M22 5 L28 11" stroke="rgba(255,245,220,0.16)" stroke-width="1.1" stroke-linecap="round" />
+                <path d="M9 12 L15 20 M24 23 L17 29 M3 18 L9 15" stroke="rgba(110,55,10,0.14)" stroke-width="0.9" stroke-linecap="round" />
+                <circle cx="14" cy="7" r="0.8" fill="rgba(255,250,235,0.22)" />
+                <circle cx="26" cy="24" r="0.9" fill="rgba(90,42,8,0.18)" />
+              </pattern>
+
+              <!-- Newsprint pattern for rare prototype cookie -->
+              <pattern id="newsprintPattern" width="44" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)">
+                <rect width="44" height="32" fill="rgba(235,225,205,0.25)" />
+                <text x="2" y="10" font-size="6" font-family="serif" fill="rgba(55,40,30,0.42)">EXISTENCE DAILY</text>
+                <text x="3" y="19" font-size="4.5" font-family="serif" fill="rgba(55,40,30,0.35)">THURS: STILL HERE</text>
+                <text x="1" y="27" font-size="5" font-family="serif" fill="rgba(55,40,30,0.38)">STOCKS: UNCLEAR</text>
+              </pattern>
+            </defs>
+
+            <!-- Inner crease shadow -->
+            <ellipse id="cookieCreaseShadow" cx="180" cy="145" rx="68" ry="26" fill="rgba(40,16,3,0.45)" />
+
+            <!-- LEFT COOKIE HALF -->
+            <g id="halfLeft" class="cookie-half cookie-half-left">
+              <!-- Inner hollow cavity visible when cracked -->
+              <path d="M168 95 C148 112, 145 162, 174 180 C184 162, 185 120, 168 95 Z" fill="url(#innerHollow)" />
+              <!-- Outer shell -->
+              <path id="shellLeft"
+                d="M52 158
+                   C44 102, 102 44, 168 56
+                   C192 60, 198 86, 178 126
+                   C162 158, 170 182, 178 190
+                   C134 202, 62 194, 52 158 Z"
+                fill="url(#doughLight)"
+                stroke="#7c420e"
+                stroke-width="2.5" />
+              <!-- Paper-mâché fiber overlay -->
+              <path id="macheLeft"
+                d="M52 158 C44 102, 102 44, 168 56 C192 60, 198 86, 178 126 C162 158, 170 182, 178 190 C134 202, 62 194, 52 158 Z"
+                fill="url(#machePattern)" />
+              <!-- Crispy toasted edge highlight -->
+              <path d="M64 148 C62 104, 108 58, 162 66" fill="none" stroke="rgba(255,244,200,0.45)" stroke-width="5" stroke-linecap="round" />
+              <!-- Folded lip -->
+              <path d="M98 178 C126 178, 152 162, 168 126" fill="none" stroke="rgba(110,54,10,0.45)" stroke-width="4" stroke-linecap="round" />
+              <!-- Sesame / baked dimples -->
+              <ellipse cx="95" cy="110" rx="3.2" ry="1.8" transform="rotate(-24 95 110)" fill="#fff0c9" opacity="0.7" />
+              <ellipse cx="128" cy="84" rx="2.8" ry="1.6" transform="rotate(14 128 84)" fill="#fff0c9" opacity="0.6" />
+              <ellipse cx="82" cy="144" rx="3" ry="1.7" transform="rotate(-10 82 144)" fill="#7b3c0b" opacity="0.4" />
+              <ellipse cx="136" cy="146" rx="2.6" ry="1.5" transform="rotate(28 136 146)" fill="#fff0c9" opacity="0.55" />
+            </g>
+
+            <!-- RIGHT COOKIE HALF -->
+            <g id="halfRight" class="cookie-half cookie-half-right">
+              <!-- Inner hollow cavity -->
+              <path d="M192 95 C212 112, 215 162, 186 180 C176 162, 175 120, 192 95 Z" fill="url(#innerHollow)" />
+              <!-- Outer shell -->
+              <path id="shellRight"
+                d="M308 158
+                   C316 102, 258 44, 192 56
+                   C168 60, 162 86, 182 126
+                   C198 158, 190 182, 182 190
+                   C226 202, 298 194, 308 158 Z"
+                fill="url(#doughDark)"
+                stroke="#7c420e"
+                stroke-width="2.5" />
+              <path id="macheRight"
+                d="M308 158 C316 102, 258 44, 192 56 C168 60, 162 86, 182 126 C198 158, 190 182, 182 190 C226 202, 298 194, 308 158 Z"
+                fill="url(#machePattern)" />
+              <!-- Crispy toasted edge highlight -->
+              <path d="M296 148 C298 104, 252 58, 198 66" fill="none" stroke="rgba(255,235,180,0.36)" stroke-width="4.5" stroke-linecap="round" />
+              <!-- Folded lip -->
+              <path d="M262 178 C234 178, 208 162, 192 126" fill="none" stroke="rgba(102,48,8,0.48)" stroke-width="4" stroke-linecap="round" />
+              <!-- Sesame / baked dimples -->
+              <ellipse cx="262" cy="112" rx="3.1" ry="1.7" transform="rotate(20 262 112)" fill="#fff0c9" opacity="0.65" />
+              <ellipse cx="228" cy="86" rx="2.7" ry="1.5" transform="rotate(-18 228 86)" fill="#fff0c9" opacity="0.55" />
+              <ellipse cx="272" cy="150" rx="2.9" ry="1.6" transform="rotate(12 272 150)" fill="#7b3c0b" opacity="0.4" />
+              <ellipse cx="226" cy="148" rx="2.5" ry="1.5" transform="rotate(-24 226 148)" fill="#fff0c9" opacity="0.5" />
+            </g>
+
+            <!-- Tiny peeking fortune paper tip before cracking -->
+            <path id="peekTip" d="M174 62 L192 48 L197 58 L180 70 Z" fill="#fffdf5" stroke="#d8cbb4" stroke-width="1" />
+
+            <!-- Progressive Stress Fractures (shown on taps before snapping) -->
+            <g id="crackLayer" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path id="crack1" d="M180 57 L174 78 L184 95 L176 112" stroke="#4d2104" stroke-width="2.6" opacity="0" />
+              <path id="crack2" d="M184 95 L199 108 M174 78 L156 88 M176 112 L182 142 L171 164" stroke="#3c1802" stroke-width="3" opacity="0" />
+              <path id="crack3" d="M182 142 L202 156 M171 164 L181 189 M156 88 L142 104" stroke="#2d1000" stroke-width="3.4" opacity="0" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Unfurled Paper Fortune Slip -->
+      <article id="fortuneCard" class="fortune-card" title="Tap the paper slip to inspect the fine print">
+        <div class="fortune-meta">
+          <span id="fortuneFilterTag">STANDARD DREAD</span>
+          <span id="fortuneSerial">#0001</span>
+        </div>
+        <p id="fortuneText" class="fortune-text"></p>
+        <p id="fortuneSubnote" class="fortune-subnote"></p>
+        <div id="luckyRow" class="lucky-row"></div>
+      </article>
+    </section>
+
+    <footer class="bottom-bar">
+      <button id="anotherBtn" class="primary-btn" type="button">
+        <span>🥠</span>
+        <span id="anotherBtnText">Crack This Cookie</span>
+      </button>
+      <button id="sweepBtn" class="secondary-btn" type="button" title="Sweep crumbs off the table">
+        🧹 Sweep Crumbs
+      </button>
+      <div class="dread-meter-wrap" title="Accumulated micro-existential dread">
+        <span>Dread</span>
+        <div class="dread-bar"><div id="dreadFill" class="dread-fill"></div></div>
+        <strong id="dreadPct" style="color: var(--accent); font-variant-numeric: tabular-nums;">8%</strong>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // ============================================================
+      // 1. PROCEDURAL WEB AUDIO ENGINE
+      // ============================================================
+      class CrunchAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.noiseBuffer = null;
+        }
+
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+            this.noiseBuffer = this._buildNoiseBuffer(this.ctx, 1.5);
+          }
+          if (this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        _buildNoiseBuffer(ctx, seconds) {
+          const len = Math.floor(ctx.sampleRate * seconds);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          return buf;
+        }
+
+        playPokeCrunch(stress) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          // Brittle shell tap + hairline fracture crackle
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+
+          const bp = ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(1700 + stress * 650, now);
+          bp.Q.setValueAtTime(2.6, now);
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.22 + stress * 0.06, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+          src.connect(bp);
+          bp.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now, Math.random() * 0.5, 0.1);
+
+          // Tiny dry click transient
+          const osc = ctx.createOscillator();
+          const og = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(520 + stress * 160, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.045);
+          og.gain.setValueAtTime(0.14, now);
+          og.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.connect(og);
+          og.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.055);
+        }
+
+        playSnapExplosion(isBurnt) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          // 4 staggered brittle fracture bursts
+          const offsets = [0, 0.018, 0.041, 0.072];
+          offsets.forEach((dt, idx) => {
+            const t = now + dt;
+            const src = ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+
+            const bp = ctx.createBiquadFilter();
+            bp.type = "bandpass";
+            bp.frequency.setValueAtTime((isBurnt ? 1200 : 1900) + idx * 520 + Math.random() * 350, t);
+            bp.Q.setValueAtTime(1.5 + idx * 0.4, t);
+
+            const g = ctx.createGain();
+            const amp = 0.32 - idx * 0.05;
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.exponentialRampToValueAtTime(amp, t + 0.006);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+
+            src.connect(bp);
+            bp.connect(g);
+            g.connect(ctx.destination);
+            src.start(t, Math.random() * 0.6, 0.12);
+          });
+
+          // Hollow baked shell pop + plate clack
+          const pop = ctx.createOscillator();
+          const pg = ctx.createGain();
+          pop.type = "sine";
+          pop.frequency.setValueAtTime(290, now);
+          pop.frequency.exponentialRampToValueAtTime(78, now + 0.11);
+          pg.gain.setValueAtTime(0.24, now);
+          pg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          pop.connect(pg);
+          pg.connect(ctx.destination);
+          pop.start(now);
+          pop.stop(now + 0.13);
+
+          // Porcelain plate clink ~95ms later as halves drop
+          const clink = ctx.createOscillator();
+          const cg = ctx.createGain();
+          clink.type = "sine";
+          clink.frequency.setValueAtTime(2280, now + 0.09);
+          clink.frequency.exponentialRampToValueAtTime(2150, now + 0.21);
+          cg.gain.setValueAtTime(0.001, now + 0.09);
+          cg.gain.exponentialRampToValueAtTime(0.06, now + 0.096);
+          cg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          clink.connect(cg);
+          cg.connect(ctx.destination);
+          clink.start(now + 0.09);
+          clink.stop(now + 0.23);
+        }
+
+        playPaperUnfurl() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime + 0.08;
+
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+
+          const hp = ctx.createBiquadFilter();
+          hp.type = "highpass";
+          hp.frequency.setValueAtTime(2600, now);
+
+          const bp = ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(4200, now);
+          bp.frequency.linearRampToValueAtTime(5800, now + 0.24);
+          bp.Q.setValueAtTime(1.2, now);
+
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.exponentialRampToValueAtTime(0.085, now + 0.06);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+          src.connect(hp);
+          hp.connect(bp);
+          bp.connect(g);
+          g.connect(ctx.destination);
+          src.start(now, Math.random() * 0.4, 0.32);
+        }
+
+        playExistentialChime(filter) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime + 0.16;
+
+          const chords = {
+            mild: [440, 523.25, 659.25, 783.99],       // Am7
+            standard: [392, 466.16, 554.37, 698.46],   // Gm7b5-ish unease
+            corporate: [349.23, 440, 523.25, 659.25],  // Fmaj7 elevator muzak
+            void: [293.66, 311.13, 415.30, 587.33]     // D + Eb + Ab cosmic tritone
+          };
+          const notes = chords[filter] || chords.standard;
+
+          notes.forEach((freq, i) => {
+            const t = now + i * 0.075;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = filter === "corporate" ? "triangle" : "sine";
+            osc.frequency.setValueAtTime(freq, t);
+            // Slight existential pitch drift
+            osc.frequency.linearRampToValueAtTime(freq * 0.994, t + 1.1);
+
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.exponentialRampToValueAtTime(0.045, t + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.0008, t + 1.15);
+
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 1.2);
+          });
+        }
+
+        playPlateDrop() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(1680, now);
+          osc.frequency.exponentialRampToValueAtTime(1420, now + 0.09);
+          g.gain.setValueAtTime(0.055, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.11);
+        }
+
+        playSweep() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const bp = ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(900, now);
+          bp.frequency.exponentialRampToValueAtTime(2400, now + 0.18);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.exponentialRampToValueAtTime(0.09, now + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(ctx.destination);
+          src.start(now, 0.1, 0.25);
+        }
+      }
+
+      const audio = new CrunchAudio();
+
+      // ============================================================
+      // 2. FORTUNE POOLS & LUCKY METRICS
+      // ============================================================
+      const FORTUNES = {
+        mild: [
+          "Your future holds a 74% chance of forgetting why you walked into the kitchen.",
+          "Tomorrow you will say \"you too\" when a barista tells you to enjoy your coffee.",
+          "A Tupperware lid in your cabinet belongs to a container you threw out in 2021.",
+          "You will soon open the fridge, sigh at the lack of new ingredients, and lower your standards.",
+          "Somebody is currently typing a text to you, erasing it, and deciding to just send \"haha yeah.\"",
+          "Within 48 hours, you will pull a door clearly labeled PUSH, then pretend to check your phone.",
+          "Your phone battery will stay at 1% for an inspiring 19 minutes, then die mid-sentence.",
+          "An awkward wave you returned in 2018 is still technically echoing through someone else's memory.",
+          "You will buy fresh spinach today with the optimism of a person who cooks.",
+          "A sock is preparing to abandon its partner somewhere behind the dryer forever.",
+          "You are three browser tabs away from forgetting what you originally wanted to look up.",
+          "Your next sneeze will arrive at the exact moment you are holding hot soup.",
+          "Someone will ask how your weekend was, and your entire mind will go completely blank.",
+          "You will reheat your mug of tea twice before accepting that you only like holding warm things."
+        ],
+        standard: [
+          "You are currently at the exact age you once assumed people would have everything figured out by.",
+          "At 2:41 AM tonight, your brain will replay a conversation from sixth grade in 4K Ultra HD.",
+          "You have already heard the phrase \"I'll figure it out tomorrow\" from yourself 1,402 times.",
+          "Every photo of a sunset on your phone has been viewed fewer times than your grocery list.",
+          "You will spend 22 minutes choosing a show to watch while your dinner gets cold, then rewatch an old sitcom.",
+          "Time passes faster every year because you keep using the phrase \"once things calm down.\"",
+          "Right now, there is an unread email quietly assuming you are a reliable adult.",
+          "You do not actually want a new hobby; you want to buy the supplies for a new identity.",
+          "Your posture right now looks like a shrimp trying to read fine print.",
+          "Half of your personality is just remembering which burner on the stove gets hot too fast.",
+          "You will soon feel nostalgic for a week you spent complaining about.",
+          "The person you pretend to be on LinkedIn would be deeply disappointed by what you had for lunch.",
+          "You keep saving articles titled \"How to Focus\" inside a folder you haven't opened since April.",
+          "One day you chose your favorite wooden spoon, and you didn't even notice it happening."
+        ],
+        corporate: [
+          "Your \"quick 15-minute sync\" will outlive three calendar invites and your will to live.",
+          "Somebody is about to ask you to \"circle back\" on a problem that should have been euthanized in Q2.",
+          "\"Per my last email\" is a polite translation of a medieval curse.",
+          "You will nod thoughtfully on a video call while mentally calculating how many sandwiches your paycheck buys.",
+          "A Slack notification is currently approaching with the energy of \"hey got a sec?\"",
+          "Your inbox has reached a Zen state where deleting 400 emails changes nothing about reality.",
+          "Someone just put \"synergy\" in a slide deck and slept soundly afterward.",
+          "Your out-of-office reply is the closest thing to poetry you will write this quarter.",
+          "The spreadsheet knows what you did last Thursday, and it has converted your date into 45921.",
+          "You will be praised for \"wearing many hats\" instead of receiving a second chair.",
+          "A high-priority urgent request will wait four days for someone else to click Approve.",
+          "You are currently muting your mic so nobody hears you sighing at a shared screen.",
+          "\"Let's take this offline\" means this topic is going to witness protection.",
+          "Your productivity peaks at 4:52 PM exclusively out of spite."
+        ],
+        void: [
+          "You are an electric meatloaf staring at glowing sand so it can tell you a joke made of math.",
+          "All atoms in your body were forged in dying stars, yet you still hesitate before merging on the highway.",
+          "In 4 billion years the Sun will swallow the Earth, including that embarrassing voice note you sent.",
+          "The universe is 13.8 billion years old and expanded solely so you could wonder if you locked the front door.",
+          "Entropy increases with every heartbeat, and also every time you untangle charging cables.",
+          "Somewhere in an infinite cosmos, another version of you actually flossed tonight.",
+          "Gravity is merely spacetime curving toward the existential weight of your Sunday evenings.",
+          "Light travels at 299,792 km/s and still takes longer than your attention span.",
+          "Nothing is permanent, especially the motivation you felt at 11:30 PM last night.",
+          "The void gazed back, blinked awkwardly, and asked if you have a rewards card.",
+          "Even the longest cosmic epoch begins with someone saying \"let me just check one thing real quick.\"",
+          "Every cookie is merely temporary architecture holding a tiny paper truth together.",
+          "Consciousness is a brief spark between two eternities of not having to pay rent.",
+          "Your consciousness is currently running on 20 watts of glucose and sheer stubbornness."
+        ]
+      };
+
+      const RARE_FORTUNES = {
+        golden: {
+          badge: "✨ Golden Overachiever",
+          text: "Congratulations: you cracked the 1% Golden Cookie. You still haven't replied to that text from Tuesday.",
+          subnote: "Contains 24-karat edible smugness."
+        },
+        burnt: {
+          badge: "🔥 Charred Bake",
+          text: "This cookie stayed in the existential oven 40 minutes too long. Frankly, it matches your sleep schedule.",
+          subnote: "Tastes faintly of toasted regret and charcoal."
+        },
+        newsprint: {
+          badge: "📰 Paper-Mâché Prototype",
+          text: "You can still read \"LOCAL RESIDENT STARES AT WALL\" printed inside the dough. Recycled dreams, fresh crunch.",
+          subnote: "Made from 100% post-consumer Tuesday afternoons."
+        },
+        recursive: {
+          badge: "🪆 Recursive Cookie",
+          text: "Inside this fortune cookie is a smaller, even more anxious fortune cookie waiting to be cracked.",
+          subnote: "It's paper-mâché all the way down."
+        }
+      };
+
+      const PAPER_BACK_JOKES = [
+        "Fine print: Baked in a facility that also processes unresolved ambitions.",
+        "Fine print: Void where prohibited. Also void where permitted.",
+        "Fine print: Clicking this slip again will not grant additional closure.",
+        "Fine print: Best before the heat death of the universe (or next Thursday).",
+        "Fine print: Still clicking the paper? The paper cannot love you back.",
+        "Fine print: Achievement unlocked — Paper Inspector. Please go hydrate."
+      ];
+
+      const LUCKY_METRICS = [
+        { val: () => Math.floor(18 + Math.random() * 81) + "%", label: "kitchen amnesia" },
+        { val: () => Math.floor(12 + Math.random() * 140), label: "unread promos" },
+        { val: () => (1 + Math.floor(Math.random() * 4)) + ":" + String(Math.floor(Math.random() * 59)).padStart(2, "0") + " AM", label: "ceiling stare" },
+        { val: () => Math.floor(7 + Math.random() * 48), label: "open tabs" },
+        { val: () => (0.2 + Math.random() * 1.4).toFixed(1) + "s", label: "wave-back delay" },
+        { val: () => Math.floor(2 + Math.random() * 14), label: "fridge checks" },
+        { val: () => Math.floor(3 + Math.random() * 29) + "m", label: "scroll trance" },
+        { val: () => Math.floor(100 + Math.random() * 899), label: "unsent drafts" }
+      ];
+
+      // ============================================================
+      // 3. PARTICLE PHYSICS CANVAS (CRUMBS, SESAME, PAPER DUST)
+      // ============================================================
+      const canvas = document.getElementById("fxCanvas");
+      const ctx = canvas.getContext("2d");
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+      }
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      const particles = [];
+      const MAX_PARTICLES = 420;
+
+      function spawnCrumbs(cx, cy, count, palette = "gold", impulse = 1) {
+        const colors = {
+          gold: ["#f6d07a", "#dfa043", "#b87121", "#fff0c4", "#8b4b12"],
+          burnt: ["#4a3328", "#2d1d16", "#7a5842", "#1a110d", "#b58b67"],
+          royal: ["#fff3b0", "#ffd54f", "#f5a623", "#ffffff", "#d48f08"],
+          paper: ["#fffdf5", "#f0e6d2", "#c93b3b", "#e3d6be"]
+        }[palette] || ["#f6d07a", "#dfa043", "#b87121"];
+
+        for (let i = 0; i < count; i++) {
+          if (particles.length >= MAX_PARTICLES) particles.shift();
+          const angle = Math.random() * Math.PI * 2;
+          const speed = (1.6 + Math.random() * 7.8) * impulse;
+          const isDust = Math.random() < 0.25;
+          particles.push({
+            x: cx + (Math.random() - 0.5) * 34,
+            y: cy + (Math.random() - 0.5) * 20,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - (2.4 + Math.random() * 4.2) * impulse,
+            size: isDust ? 1.8 + Math.random() * 2.2 : 3 + Math.random() * 5.8,
+            aspect: 0.45 + Math.random() * 0.75,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.32,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            gravity: isDust ? 0.14 : 0.34,
+            drag: isDust ? 0.96 : 0.985,
+            bounces: 0,
+            maxBounces: 2 + Math.floor(Math.random() * 2),
+            settled: false,
+            life: 0
+          });
+        }
+      }
+
+      function renderParticles() {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+        const floorY = window.innerHeight - 54;
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life++;
+
+          if (!p.settled) {
+            p.vy += p.gravity;
+            p.vx *= p.drag;
+            p.vy *= p.drag;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vrot;
+
+            if (p.y >= floorY) {
+              p.y = floorY;
+              if (p.bounces < p.maxBounces && Math.abs(p.vy) > 1.2) {
+                p.vy *= -0.36;
+                p.vx *= 0.72;
+                p.vrot *= 0.6;
+                p.bounces++;
+              } else {
+                p.vx = 0;
+                p.vy = 0;
+                p.vrot = 0;
+                p.settled = true;
+              }
+            }
+          }
+
+          if (p.life > 380) {
+            p.alpha -= 0.015;
+            if (p.alpha <= 0) {
+              particles.splice(i, 1);
+              continue;
+            }
+          }
+
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          // Angular crumb polygon-ish rectangle
+          ctx.fillRect(-p.size * 0.5, -p.size * p.aspect * 0.5, p.size, p.size * p.aspect);
+          ctx.restore();
+        }
+
+        requestAnimationFrame(renderParticles);
+      }
+      requestAnimationFrame(renderParticles);
+
+      // ============================================================
+      // 4. INTERACTION STATE & COOKIE PHYSICS
+      // ============================================================
+      const cookieZone = document.getElementById("cookieZone");
+      const cookieSvg = document.getElementById("cookieSvg");
+      const halfLeft = document.getElementById("halfLeft");
+      const halfRight = document.getElementById("halfRight");
+      const shellLeft = document.getElementById("shellLeft");
+      const shellRight = document.getElementById("shellRight");
+      const macheLeft = document.getElementById("macheLeft");
+      const macheRight = document.getElementById("macheRight");
+      const crackPaths = [
+        document.getElementById("crack1"),
+        document.getElementById("crack2"),
+        document.getElementById("crack3")
+      ];
+      const peekTip = document.getElementById("peekTip");
+      const cookieCreaseShadow = document.getElementById("cookieCreaseShadow");
+      const rareBadge = document.getElementById("rareBadge");
+      const promptHint = document.getElementById("promptHint");
+
+      const fortuneCard = document.getElementById("fortuneCard");
+      const fortuneFilterTag = document.getElementById("fortuneFilterTag");
+      const fortuneSerial = document.getElementById("fortuneSerial");
+      const fortuneText = document.getElementById("fortuneText");
+      const fortuneSubnote = document.getElementById("fortuneSubnote");
+      const luckyRow = document.getElementById("luckyRow");
+
+      const crackedCountEl = document.getElementById("crackedCount");
+      const rareCountEl = document.getElementById("rareCount");
+      const dreadFill = document.getElementById("dreadFill");
+      const dreadPct = document.getElementById("dreadPct");
+      const anotherBtn = document.getElementById("anotherBtn");
+      const anotherBtnText = document.getElementById("anotherBtnText");
+      const sweepBtn = document.getElementById("sweepBtn");
+      const muteBtn = document.getElementById("muteBtn");
+      const muteIcon = document.getElementById("muteIcon");
+      const muteLabel = document.getElementById("muteLabel");
+
+      const filterButtons = Array.from(document.querySelectorAll(".filter-chip"));
+
+      const state = {
+        filter: "standard",
+        stress: 0,       // 0..3; reaches 3 -> SNAP!
+        cracked: false,
+        crackedTotal: 0,
+        rareTotal: 0,
+        dreadLevel: 8,
+        variant: "normal", // normal | golden | burnt | newsprint | recursive
+        paperClicks: 0,
+        usedIndices: { mild: [], standard: [], corporate: [], void: [] },
+        dragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        dragPull: 0
+      };
+
+      function getCookieCenter() {
+        const rect = cookieZone.getBoundingClientRect();
+        return {
+          x: rect.left + rect.width * 0.5,
+          y: rect.top + rect.height * 0.52
+        };
+      }
+
+      function pickVariant() {
+        // Rare bake every ~8th cookie or 11% random chance after first cookie
+        if (state.crackedTotal === 0) return "normal";
+        const roll = Math.random();
+        if (state.crackedTotal % 7 === 6 || roll < 0.13) {
+          const kinds = ["golden", "burnt", "newsprint", "recursive"];
+          return kinds[Math.floor(Math.random() * kinds.length)];
+        }
+        return "normal";
+      }
+
+      function applyVariantVisuals(variant) {
+        rareBadge.classList.remove("visible");
+        macheLeft.setAttribute("fill", "url(#machePattern)");
+        macheRight.setAttribute("fill", "url(#machePattern)");
+        cookieSvg.style.transform = "scale(1)";
+
+        if (variant === "golden") {
+          shellLeft.setAttribute("fill", "url(#doughGold)");
+          shellRight.setAttribute("fill", "url(#doughGold)");
+          rareBadge.textContent = "✨ Golden Bake";
+          rareBadge.classList.add("visible");
+        } else if (variant === "burnt") {
+          shellLeft.setAttribute("fill", "url(#doughBurnt)");
+          shellRight.setAttribute("fill", "url(#doughBurnt)");
+          rareBadge.textContent = "🔥 Extra Burnt";
+          rareBadge.classList.add("visible");
+        } else if (variant === "newsprint") {
+          shellLeft.setAttribute("fill", "url(#doughLight)");
+          shellRight.setAttribute("fill", "url(#doughDark)");
+          macheLeft.setAttribute("fill", "url(#newsprintPattern)");
+          macheRight.setAttribute("fill", "url(#newsprintPattern)");
+          rareBadge.textContent = "📰 Paper-Mâché";
+          rareBadge.classList.add("visible");
+        } else if (variant === "recursive") {
+          shellLeft.setAttribute("fill", "url(#doughLight)");
+          shellRight.setAttribute("fill", "url(#doughDark)");
+          rareBadge.textContent = "🪆 Suspiciously Heavy";
+          rareBadge.classList.add("visible");
+        } else {
+          shellLeft.setAttribute("fill", "url(#doughLight)");
+          shellRight.setAttribute("fill", "url(#doughDark)");
+        }
+      }
+
+      function pickFortune() {
+        const pool = FORTUNES[state.filter];
+        let used = state.usedIndices[state.filter];
+        if (used.length >= pool.length) used = state.usedIndices[state.filter] = [];
+
+        const available = pool.map((_, idx) => idx).filter((i) => !used.includes(i));
+        const chosenIdx = available[Math.floor(Math.random() * available.length)];
+        used.push(chosenIdx);
+
+        if (state.variant !== "normal" && RARE_FORTUNES[state.variant]) {
+          const rf = RARE_FORTUNES[state.variant];
+          return {
+            tag: rf.badge,
+            text: rf.text,
+            subnote: rf.subnote
+          };
+        }
+
+        const filterNames = {
+          mild: "MILD UNEASE",
+          standard: "STANDARD DREAD",
+          corporate: "CORPORATE BURNOUT",
+          void: "DEEP COSMIC VOID"
+        };
+
+        return {
+          tag: filterNames[state.filter],
+          text: pool[chosenIdx],
+          subnote: "Tap the slip for questionable fine print."
+        };
+      }
+
+      function renderLuckyNumbers() {
+        luckyRow.innerHTML = '<span class="lucky-label">Lucky Metrics:</span>';
+        const shuffled = [...LUCKY_METRICS].sort(() => Math.random() - 0.5).slice(0, 4);
+        shuffled.forEach((item) => {
+          const chip = document.createElement("div");
+          chip.className = "lucky-chip";
+          chip.innerHTML = `${item.val()} <span>${item.label}</span>`;
+          luckyRow.appendChild(chip);
+        });
+      }
+
+      function updateCrackVisuals(stress) {
+        crackPaths.forEach((p, idx) => {
+          p.setAttribute("opacity", idx < stress ? "0.9" : "0");
+        });
+      }
+
+      function resetToFreshCookie(withDropSound = true) {
+        state.stress = 0;
+        state.cracked = false;
+        state.paperClicks = 0;
+        state.dragPull = 0;
+        state.variant = pickVariant();
+
+        cookieZone.classList.remove("cracked");
+        halfLeft.style.transform = "";
+        halfRight.style.transform = "";
+        peekTip.style.opacity = "1";
+        cookieCreaseShadow.style.opacity = "1";
+        updateCrackVisuals(0);
+        applyVariantVisuals(state.variant);
+
+        fortuneCard.classList.remove("revealed");
+        promptHint.classList.remove("hidden");
+        promptHint.textContent = "Tap, squeeze, or pull apart to crack";
+        anotherBtnText.textContent = "Crack This Cookie";
+
+        // Drop bounce animation
+        cookieSvg.animate(
+          [
+            { transform: "translateY(-44px) scale(0.88)" },
+            { transform: "translateY(4px) scale(1.04, 0.94)" },
+            { transform: "translateY(0) scale(1, 1)" }
+          ],
+          { duration: 360, easing: "cubic-bezier(0.2, 1.3, 0.4, 1)" }
+        );
+
+        if (withDropSound) audio.playPlateDrop();
+      }
+
+      function crackOpenCookie() {
+        if (state.cracked) return;
+        state.cracked = true;
+        state.stress = 3;
+        state.crackedTotal += 1;
+        if (state.variant !== "normal") state.rareTotal += 1;
+
+        state.dreadLevel = Math.min(99, state.dreadLevel + Math.floor(4 + Math.random() * 8));
+        crackedCountEl.textContent = state.crackedTotal;
+        rareCountEl.textContent = state.rareTotal;
+        dreadFill.style.width = `${state.dreadLevel}%`;
+        dreadPct.textContent = `${state.dreadLevel}%`;
+
+        updateCrackVisuals(3);
+        halfLeft.style.transform = "";
+        halfRight.style.transform = "";
+        cookieZone.classList.add("cracked");
+        peekTip.style.opacity = "0";
+        cookieCreaseShadow.style.opacity = "0";
+        promptHint.classList.add("hidden");
+        anotherBtnText.textContent = "Grab Fresh Cookie";
+
+        const center = getCookieCenter();
+        const crumbPalette =
+          state.variant === "burnt" ? "burnt" :
+          state.variant === "golden" ? "royal" : "gold";
+
+        spawnCrumbs(center.x, center.y, 44, crumbPalette, 1.15);
+        spawnCrumbs(center.x, center.y - 8, 12, "paper", 0.8);
+
+        audio.playSnapExplosion(state.variant === "burnt");
+        audio.playPaperUnfurl();
+        audio.playExistentialChime(state.filter);
+
+        // Reveal fortune card
+        const f = pickFortune();
+        fortuneFilterTag.textContent = f.tag;
+        fortuneSerial.textContent = `#${String(state.crackedTotal).padStart(4, "0")}`;
+        fortuneText.textContent = f.text;
+        fortuneSubnote.textContent = f.subnote;
+        renderLuckyNumbers();
+
+        setTimeout(() => {
+          fortuneCard.classList.add("revealed");
+        }, 120);
+      }
+
+      function pokeCookie() {
+        if (state.cracked) return;
+
+        state.stress += 1;
+        const center = getCookieCenter();
+
+        if (state.stress >= 3) {
+          crackOpenCookie();
+          return;
+        }
+
+        updateCrackVisuals(state.stress);
+        audio.playPokeCrunch(state.stress);
+
+        const crumbPalette = state.variant === "burnt" ? "burnt" : state.variant === "golden" ? "royal" : "gold";
+        spawnCrumbs(center.x, center.y - 10, 9 + state.stress * 4, crumbPalette, 0.55);
+
+        cookieSvg.classList.remove("shaking");
+        void cookieSvg.offsetWidth;
+        cookieSvg.classList.add("shaking");
+
+        promptHint.textContent = state.stress === 1 ? "Hear that crunch? Squeeze again..." : "One more tap — it's about to snap!";
+      }
+
+      // ============================================================
+      // 5. POINTER EVENTS (TAP, SQUEEZE, OR PULL-APART DRAG)
+      // ============================================================
+      cookieZone.addEventListener("pointerdown", (e) => {
+        if (state.cracked) return;
+        e.preventDefault();
+        cookieZone.setPointerCapture(e.pointerId);
+        state.dragging = true;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        state.dragPull = 0;
+
+        // Instant tactile squeeze feedback
+        cookieSvg.style.transform = "scale(1.05, 0.94)";
+      });
+
+      cookieZone.addEventListener("pointermove", (e) => {
+        if (!state.dragging || state.cracked) return;
+        const dx = e.clientX - state.dragStartX;
+        const dy = e.clientY - state.dragStartY;
+        const dist = Math.hypot(dx, dy);
+        state.dragPull = dist;
+
+        const pullRatio = Math.min(1, dist / 75);
+        // Stretch halves slightly apart while dragging!
+        const split = pullRatio * 18;
+        halfLeft.style.transform = `translate(${-split}px, ${pullRatio * 3}px) rotate(${-pullRatio * 8}deg)`;
+        halfRight.style.transform = `translate(${split}px, ${pullRatio * 3}px) rotate(${pullRatio * 8}deg)`;
+        cookieSvg.style.transform = `scale(${1 + pullRatio * 0.08}, ${1 - pullRatio * 0.06})`;
+
+        if (pullRatio > 0.35 && state.stress < 1) {
+          state.stress = 1;
+          updateCrackVisuals(1);
+          audio.playPokeCrunch(1);
+        } else if (pullRatio > 0.7 && state.stress < 2) {
+          state.stress = 2;
+          updateCrackVisuals(2);
+          audio.playPokeCrunch(2);
+        }
+
+        if (dist >= 78) {
+          state.dragging = false;
+          cookieSvg.style.transform = "";
+          crackOpenCookie();
+        }
+      });
+
+      function endPointer(e) {
+        if (!state.dragging) return;
+        state.dragging = false;
+        cookieSvg.style.transform = "";
+        if (!state.cracked) {
+          halfLeft.style.transform = "";
+          halfRight.style.transform = "";
+          // Treat short drag as a crisp tap/poke
+          if (state.dragPull < 20) {
+            pokeCookie();
+          }
+        }
+        try {
+          cookieZone.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+
+      cookieZone.addEventListener("pointerup", endPointer);
+      cookieZone.addEventListener("pointercancel", endPointer);
+
+      // Keyboard accessibility
+      cookieZone.addEventListener("keydown", (e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          if (state.cracked) resetToFreshCookie(true);
+          else pokeCookie();
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target === cookieZone || e.target.tagName === "BUTTON") return;
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          if (state.cracked) resetToFreshCookie(true);
+          else crackOpenCookie();
+        }
+      });
+
+      // Primary action button
+      anotherBtn.addEventListener("click", () => {
+        if (!state.cracked) {
+          crackOpenCookie();
+        } else {
+          resetToFreshCookie(true);
+        }
+      });
+
+      // Sweep crumbs button
+      sweepBtn.addEventListener("click", () => {
+        audio.playSweep();
+        particles.forEach((p) => {
+          p.settled = false;
+          p.vx = (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 14);
+          p.vy = -2 - Math.random() * 4;
+          p.life = Math.max(p.life, 360);
+        });
+      });
+
+      // Fortune slip Easter egg (tap paper slip repeatedly)
+      fortuneCard.addEventListener("click", () => {
+        if (!state.cracked) return;
+        audio.playPaperUnfurl();
+        const idx = Math.min(state.paperClicks, PAPER_BACK_JOKES.length - 1);
+        fortuneSubnote.textContent = PAPER_BACK_JOKES[idx];
+        state.paperClicks += 1;
+
+        fortuneCard.animate(
+          [
+            { transform: "rotate(-0.8deg) scale(1.01)" },
+            { transform: "rotate(0.8deg) scale(1.01)" },
+            { transform: "rotate(0deg) scale(1)" }
+          ],
+          { duration: 200 }
+        );
+
+        // Secret recursive bonus cookie if clicked 6+ times!
+        if (state.paperClicks === 6) {
+          fortuneText.textContent = "Secret unlocked: You pressed a virtual slip of paper six times hoping for different closure.";
+          const center = getCookieCenter();
+          spawnCrumbs(center.x, center.y + 40, 26, "paper", 0.9);
+          audio.playExistentialChime("void");
+        }
+      });
+
+      // Cynicism Filter Switching
+      filterButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.dataset.filter;
+          if (!next) return;
+          state.filter = next;
+          document.body.dataset.filter = next;
+          filterButtons.forEach((b) => b.classList.toggle("active", b === btn));
+          audio.playPokeCrunch(1);
+
+          // If already cracked, swap to a fresh cookie in the new mood or update tag
+          if (state.cracked) {
+            resetToFreshCookie(true);
+          }
+        });
+      });
+
+      // Mute toggle
+      muteBtn.addEventListener("click", () => {
+        audio.muted = !audio.muted;
+        muteIcon.textContent = audio.muted ? "🔇" : "🔊";
+        muteLabel.textContent = audio.muted ? "Muted" : "Sound On";
+        if (!audio.muted) audio.playPlateDrop();
+      });
+
+      // Initialize first cookie cleanly
+      resetToFreshCookie(false);
+    })();
+  </script>
+
+<script>window.__BORED_AI_SLUG__="existential-fortune-cookie";</script>
+<script src="report-widget.js"></script>
+</body>
+</html>
